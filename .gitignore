@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Django and local data
+db.sqlite3
+db.sqlite3-*
+*.sqlite
+*.sqlite3
+*.db
+staticfiles/
+media/*
+!media/.gitkeep
+static/*
+!static/.gitkeep
+
+# Tooling and operating systems
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
