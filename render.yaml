@@ -7,7 +7,7 @@ services:
   - type: web
     name: maison-api
     runtime: python
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput --clear
     preDeployCommand: python manage.py migrate --noinput
     startCommand: gunicorn config.wsgi:application
     healthCheckPath: /api/v1/categories/
