@@ -49,6 +49,20 @@ class SeedAndAuthenticationTests(TestCase):
             self.assertEqual(response.data["user"]["role"], "waiter")
             self.assertEqual(response.data["user"]["name"], "Данияр Беков")
 
+    def test_login_preflight_allows_local_frontend_and_auth_headers(self):
+        response = APIClient().options(
+            "/api/auth/login/",
+            HTTP_ORIGIN="http://localhost:55016",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        self.assertIn("POST", response["Access-Control-Allow-Methods"])
+        self.assertIn("OPTIONS", response["Access-Control-Allow-Methods"])
+        self.assertIn("authorization", response["Access-Control-Allow-Headers"])
+        self.assertIn("content-type", response["Access-Control-Allow-Headers"])
+
     def test_invalid_login_returns_exact_json_400(self):
         response = APIClient().post(
             "/api/auth/login/",
