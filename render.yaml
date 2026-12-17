@@ -3,8 +3,8 @@ services:
     name: maison-restaurant-api
     runtime: python
     plan: starter
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py seed_maison
-    startCommand: gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
+    buildCommand: bash build.sh
+    startCommand: python manage.py migrate && python manage.py seed_maison && gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
@@ -21,6 +21,14 @@ services:
         value: .onrender.com
       - key: CORS_ALLOW_ALL_ORIGINS
         value: "True"
+      - key: CORS_ALLOW_CREDENTIALS
+        value: "True"
+      - key: MAISON_ADMIN_PASSWORD
+        sync: false
+      - key: MAISON_WAITER_PASSWORD
+        sync: false
+      - key: MAISON_KITCHEN_PASSWORD
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: EMAIL_HOST

@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -162,23 +162,30 @@ class StaffTokenView(APIView):
         examples=[
             OpenApiExample(
                 "Waiter login",
-                value={"email": "waiter@maison.kg", "password": "Maison2026!"},
+                value={"email": "waitress@restaurant.kg", "password": "<configured-password>"},
                 request_only=True,
             )
         ],
         operation_id="staff_login",
     )
     def post(self, request):
-        email = str(request.data.get("email", "")).strip().lower()
-        username = str(request.data.get("username", "")).strip()
+        email = str(request.data.get("email") or "").strip().lower()
+        username = str(request.data.get("username") or "").strip().lower()
         identifier = email or username
         password = request.data.get("password", "")
-        if not identifier or not password:
+        if not identifier or not isinstance(password, str) or not password:
             return Response({"detail": "Invalid email or password."}, status=status.HTTP_400_BAD_REQUEST)
-        user = User.objects.filter(is_active=True, username__iexact=identifier).first()
-        if user is None:
-            user = User.objects.filter(is_active=True, email__iexact=identifier).order_by("id").first()
-        user = authenticate(request, username=user.username, password=password) if user else None
+        candidates = User.objects.filter(is_active=True).filter(
+            Q(email__iexact=identifier) | Q(username__iexact=identifier)
+        ).order_by("id")
+        user = next(
+            (
+                candidate
+                for candidate in candidates
+                if hasattr(candidate, "staff_profile") and candidate.check_password(password)
+            ),
+            None,
+        )
         if not user or not hasattr(user, "staff_profile"):
             return Response({"detail": "Invalid email or password."}, status=status.HTTP_400_BAD_REQUEST)
         refresh = RefreshToken.for_user(user)

@@ -5,21 +5,21 @@
 Local development: `http://127.0.0.1:8000/api/`  
 Render: `https://restoran-dtbf.onrender.com/api/`
 
-The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. Its build automatically installs dependencies, collects static files, migrates the database, and runs `seed_maison`. CORS is enabled for all origins by the Django settings, so no `CORS_ALLOWED_ORIGINS` environment variable is required. Set `FRONTEND_URL` to the web app URL used in password reset emails and configure SMTP credentials for password recovery. For one-click Windows local startup, run `run_local.bat`; it checks/installs dependencies, migrates, seeds, then starts Django. Alternatively, run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
+The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. The build script installs dependencies, collects static files, migrates the database, and runs `seed_maison`; startup repeats migrations and seeding before starting Gunicorn. CORS is enabled for all origins with credentials. Set `MAISON_ADMIN_PASSWORD`, `MAISON_WAITER_PASSWORD`, and `MAISON_KITCHEN_PASSWORD` in the Render environment using the account passwords you want seeded. For local startup, copy `.env.example` to `.env`, set those three passwords, then run `run_local.bat`. Alternatively, set the same environment variables and run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Set `FRONTEND_URL` to the web app URL used in password reset emails and configure SMTP credentials for password recovery. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
 
 Render build command:
 
 ```text
-pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py seed_maison
+bash build.sh
 ```
 
 Render start command:
 
 ```text
-gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
+python manage.py migrate && python manage.py seed_maison && gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
 ```
 
-Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, and `ALLOWED_HOSTS`. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
+Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ALLOWED_HOSTS`, and all three `MAISON_*_PASSWORD` variables. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
 
 ## OpenAPI and health
 
@@ -36,18 +36,18 @@ Staff endpoints require an access token:
 Authorization: Bearer <access>
 ```
 
-Demo accounts created by `python manage.py seed_maison` (change these passwords before production):
+Staff accounts created by `python manage.py seed_maison` use passwords configured through environment variables:
 
-| Role | Email | Demo password |
+| Role | Email | Password variable |
 |---|---|---|
-| admin | `admin@maison.kg` | `Maison2026!` |
-| waiter | `waiter@maison.kg` | `Maison2026!` |
-| kitchen | `kitchen@maison.kg` | `Maison2026!` |
+| admin | `adminka@restaurant.com` | `MAISON_ADMIN_PASSWORD` |
+| waiter | `waitress@restaurant.kg` | `MAISON_WAITER_PASSWORD` |
+| kitchen | `chef@restaurant.com` | `MAISON_KITCHEN_PASSWORD` |
 
 `POST /api/auth/login/` accepts either email or username (case-insensitive, surrounding whitespace ignored):
 
 ```json
-{"email":"waiter@maison.kg","password":"Maison2026!"}
+{"email":"waitress@restaurant.kg","password":"<configured-password>"}
 ```
 
 Returns `access`, `refresh`, and `user` (`id`, `name`, `email`, `role`, `phone`, `is_on_shift`, `shift_name`). Invalid credentials return HTTP 400 and `{"detail":"Invalid email or password."}`. Refresh with `POST /api/auth/refresh/` and `{"refresh":"<refresh>"}`. `GET /api/auth/me/` returns the current staff profile.

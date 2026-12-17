@@ -1,7 +1,8 @@
 from datetime import time, timedelta
 
+from decouple import config
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -70,24 +71,33 @@ class Command(BaseCommand):
 
         staff = {}
         users = [
-            ("waiter@maison.kg", "Данияр", "Беков", "waiter", False),
-            ("admin@maison.kg", "Алина", "Орлова", "admin", True),
-            ("kitchen@maison.kg", "Руслан", "Ким", "kitchen", False),
+            ("adminka@restaurant.com", "Алина", "Орлова", "admin", True, "MAISON_ADMIN_PASSWORD"),
+            ("waitress@restaurant.kg", "Данияр", "Беков", "waiter", False, "MAISON_WAITER_PASSWORD"),
+            ("chef@restaurant.com", "Руслан", "Ким", "kitchen", False, "MAISON_KITCHEN_PASSWORD"),
         ]
-        for email, first_name, last_name, role, is_admin in users:
-            user = User.objects.filter(username__iexact=email).first()
-            if user is None:
-                user = User.objects.filter(email__iexact=email).first()
-            if user is None:
-                user = User(username=email)
-            user.username = email
-            user.email = email
+        for email, first_name, last_name, role, is_admin, password_setting in users:
+            password = config(password_setting, default="")
+            if not password:
+                raise CommandError(f"Set {password_setting} before running seed_maison.")
+            user, _ = User.objects.update_or_create(
+                email__iexact=email,
+                defaults={
+                    "username": email,
+                    "email": email.lower(),
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "is_staff": is_admin,
+                    "is_superuser": is_admin,
+                    "is_active": True,
+                },
+            )
+            user.email = email.lower()
             user.first_name = first_name
             user.last_name = last_name
             user.is_staff = is_admin
             user.is_superuser = is_admin
             user.is_active = True
-            user.set_password("Maison2026!")
+            user.set_password(password)
             user.save()
             StaffProfile.objects.update_or_create(
                 user=user,
@@ -221,6 +231,4 @@ class Command(BaseCommand):
                 order=order, action="created", defaults={"actor": staff["waiter"], "details": {"seeded": True}}
             )
 
-        self.stdout.write(self.style.SUCCESS(
-            "MAISON demo data ready. Login: admin@maison.kg, waiter@maison.kg, kitchen@maison.kg / Maison2026!"
-        ))
+        self.stdout.write(self.style.SUCCESS("MAISON demo data ready."))

@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -6,58 +9,68 @@ from rest_framework.test import APIClient
 from .models import Category, Dish, Order, Reservation, RestaurantTable, StaffProfile
 
 User = get_user_model()
+TEST_SEED_PASSWORDS = {
+    "MAISON_ADMIN_PASSWORD": "test-admin-password",
+    "MAISON_WAITER_PASSWORD": "test-waiter-password",
+    "MAISON_KITCHEN_PASSWORD": "test-kitchen-password",
+}
+
+
+def seed_demo_data():
+    with patch.dict(os.environ, TEST_SEED_PASSWORDS):
+        call_command("seed_maison", verbosity=0)
 
 
 class SeedAndAuthenticationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("seed_maison", verbosity=0)
+        seed_demo_data()
 
     def test_seed_creates_and_resets_exact_staff_accounts(self):
         expected = {
-            "waiter@maison.kg": ("Данияр", "Беков", "waiter", False),
-            "admin@maison.kg": ("Алина", "Орлова", "admin", True),
-            "kitchen@maison.kg": ("Руслан", "Ким", "kitchen", False),
+            "waitress@restaurant.kg": ("Данияр", "Беков", "waiter", False, "MAISON_WAITER_PASSWORD"),
+            "adminka@restaurant.com": ("Алина", "Орлова", "admin", True, "MAISON_ADMIN_PASSWORD"),
+            "chef@restaurant.com": ("Руслан", "Ким", "kitchen", False, "MAISON_KITCHEN_PASSWORD"),
         }
-        for email, (first_name, last_name, role, is_admin) in expected.items():
+        for email, (first_name, last_name, role, is_admin, password_setting) in expected.items():
             user = User.objects.get(email=email)
             self.assertTrue(user.is_active)
             self.assertEqual((user.first_name, user.last_name), (first_name, last_name))
             self.assertEqual(user.staff_profile.role, role)
             self.assertEqual(user.is_staff, is_admin)
             self.assertEqual(user.is_superuser, is_admin)
-            self.assertTrue(user.check_password("Maison2026!"))
+            self.assertTrue(user.check_password(TEST_SEED_PASSWORDS[password_setting]))
 
-        call_command("seed_maison", verbosity=0)
+        seed_demo_data()
         self.assertEqual(User.objects.filter(email__in=expected).count(), 3)
         self.assertEqual(StaffProfile.objects.count(), 3)
 
     def test_seed_updates_existing_email_account_with_legacy_username(self):
-        user = User.objects.get(email="waiter@maison.kg")
+        user = User.objects.get(email="waitress@restaurant.kg")
         user.username = "legacy-waiter"
         user.set_password("old-password")
         user.save()
 
-        call_command("seed_maison", verbosity=0)
+        seed_demo_data()
 
         user.refresh_from_db()
-        self.assertEqual(user.username, "waiter@maison.kg")
+        self.assertEqual(user.username, "waitress@restaurant.kg")
         self.assertTrue(user.is_active)
-        self.assertTrue(user.check_password("Maison2026!"))
-        self.assertEqual(User.objects.filter(email="waiter@maison.kg").count(), 1)
+        self.assertTrue(user.check_password(TEST_SEED_PASSWORDS["MAISON_WAITER_PASSWORD"]))
+        self.assertEqual(User.objects.filter(email="waitress@restaurant.kg").count(), 1)
 
     def test_login_accepts_case_insensitive_trimmed_email_or_username(self):
         client = APIClient()
-        waiter = User.objects.get(email="waiter@maison.kg")
+        waiter = User.objects.get(email="waitress@restaurant.kg")
         waiter.username = "waiter"
         waiter.save(update_fields=["username"])
         for field, identifier in [
-            ("email", "  WAITER@MAISON.KG "),
+            ("email", "  WAITRESS@RESTAURANT.KG "),
             ("username", "  WAITER "),
         ]:
             response = client.post(
                 "/api/auth/login/",
-                {field: identifier, "password": "Maison2026!"},
+                {field: identifier, "password": TEST_SEED_PASSWORDS["MAISON_WAITER_PASSWORD"]},
                 format="json",
             )
             self.assertEqual(response.status_code, 200, response.data)
@@ -65,6 +78,8 @@ class SeedAndAuthenticationTests(TestCase):
             self.assertIn("refresh", response.data)
             self.assertEqual(response.data["user"]["role"], "waiter")
             self.assertEqual(response.data["user"]["name"], "Данияр Беков")
+            self.assertIn("id", response.data["user"])
+            self.assertEqual(response.data["user"]["email"], "waitress@restaurant.kg")
 
     def test_login_preflight_allows_local_frontend_and_auth_headers(self):
         for origin in [
@@ -79,7 +94,8 @@ class SeedAndAuthenticationTests(TestCase):
                 HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
             )
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+            self.assertEqual(response["Access-Control-Allow-Origin"], origin)
+            self.assertEqual(response["Access-Control-Allow-Credentials"], "true")
             self.assertIn("POST", response["Access-Control-Allow-Methods"])
             self.assertIn("OPTIONS", response["Access-Control-Allow-Methods"])
             self.assertIn("authorization", response["Access-Control-Allow-Headers"])
@@ -88,7 +104,7 @@ class SeedAndAuthenticationTests(TestCase):
     def test_invalid_login_returns_exact_json_400(self):
         response = APIClient().post(
             "/api/auth/login/",
-            {"email": "waiter@maison.kg", "password": "wrong"},
+            {"email": "waitress@restaurant.kg", "password": "wrong"},
             format="json",
         )
         self.assertEqual(response.status_code, 400)
@@ -98,7 +114,7 @@ class SeedAndAuthenticationTests(TestCase):
 class PublicAndDashboardTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("seed_maison", verbosity=0)
+        seed_demo_data()
 
     def test_public_menu_health_and_guest_booking(self):
         client = APIClient()
@@ -128,7 +144,7 @@ class PublicAndDashboardTests(TestCase):
         client = APIClient()
         login = client.post(
             "/api/auth/login/",
-            {"email": "waiter@maison.kg", "password": "Maison2026!"},
+            {"email": "waitress@restaurant.kg", "password": TEST_SEED_PASSWORDS["MAISON_WAITER_PASSWORD"]},
             format="json",
         )
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
@@ -151,7 +167,7 @@ class PublicAndDashboardTests(TestCase):
         client = APIClient()
         login = client.post(
             "/api/auth/login/",
-            {"username": "waiter@maison.kg", "password": "Maison2026!"},
+            {"username": "waitress@restaurant.kg", "password": TEST_SEED_PASSWORDS["MAISON_WAITER_PASSWORD"]},
             format="json",
         )
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
@@ -173,7 +189,7 @@ class PublicAndDashboardTests(TestCase):
 
         kitchen_login = client.post(
             "/api/auth/login/",
-            {"username": "kitchen@maison.kg", "password": "Maison2026!"},
+            {"username": "chef@restaurant.com", "password": TEST_SEED_PASSWORDS["MAISON_KITCHEN_PASSWORD"]},
             format="json",
         )
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {kitchen_login.data['access']}")
