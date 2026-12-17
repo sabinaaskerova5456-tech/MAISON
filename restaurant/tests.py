@@ -32,11 +32,28 @@ class SeedAndAuthenticationTests(TestCase):
         self.assertEqual(User.objects.filter(email__in=expected).count(), 3)
         self.assertEqual(StaffProfile.objects.count(), 3)
 
+    def test_seed_updates_existing_email_account_with_legacy_username(self):
+        user = User.objects.get(email="waiter@maison.kg")
+        user.username = "legacy-waiter"
+        user.set_password("old-password")
+        user.save()
+
+        call_command("seed_maison", verbosity=0)
+
+        user.refresh_from_db()
+        self.assertEqual(user.username, "waiter@maison.kg")
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password("Maison2026!"))
+        self.assertEqual(User.objects.filter(email="waiter@maison.kg").count(), 1)
+
     def test_login_accepts_case_insensitive_trimmed_email_or_username(self):
         client = APIClient()
+        waiter = User.objects.get(email="waiter@maison.kg")
+        waiter.username = "waiter"
+        waiter.save(update_fields=["username"])
         for field, identifier in [
             ("email", "  WAITER@MAISON.KG "),
-            ("username", "  WAITER@MAISON.KG "),
+            ("username", "  WAITER "),
         ]:
             response = client.post(
                 "/api/auth/login/",
@@ -50,18 +67,23 @@ class SeedAndAuthenticationTests(TestCase):
             self.assertEqual(response.data["user"]["name"], "Данияр Беков")
 
     def test_login_preflight_allows_local_frontend_and_auth_headers(self):
-        response = APIClient().options(
-            "/api/auth/login/",
-            HTTP_ORIGIN="http://localhost:55016",
-            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
-            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
-        self.assertIn("POST", response["Access-Control-Allow-Methods"])
-        self.assertIn("OPTIONS", response["Access-Control-Allow-Methods"])
-        self.assertIn("authorization", response["Access-Control-Allow-Headers"])
-        self.assertIn("content-type", response["Access-Control-Allow-Headers"])
+        for origin in [
+            "http://localhost:55016",
+            "http://127.0.0.1:55016",
+            "https://restaurant.example",
+        ]:
+            response = APIClient().options(
+                "/api/auth/login/",
+                HTTP_ORIGIN=origin,
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+            self.assertIn("POST", response["Access-Control-Allow-Methods"])
+            self.assertIn("OPTIONS", response["Access-Control-Allow-Methods"])
+            self.assertIn("authorization", response["Access-Control-Allow-Headers"])
+            self.assertIn("content-type", response["Access-Control-Allow-Headers"])
 
     def test_invalid_login_returns_exact_json_400(self):
         response = APIClient().post(

@@ -3,9 +3,9 @@
 ## Base URL and deployment
 
 Local development: `http://127.0.0.1:8000/api/`  
-Render: `https://<your-render-service>.onrender.com/api/`
+Render: `https://restoran-dtbf.onrender.com/api/`
 
-The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. Its build automatically installs dependencies, collects static files, migrates the database, and runs `seed_maison`. Set `CORS_ALLOWED_ORIGINS` to the exact HTTPS origins of the web client (comma-separated), `FRONTEND_URL` to the web app URL used in password reset emails, and SMTP credentials for password recovery. For one-click Windows local startup, run `run_local.bat`; it checks/installs dependencies, migrates, seeds, then starts Django. Alternatively, run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
+The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. Its build automatically installs dependencies, collects static files, migrates the database, and runs `seed_maison`. CORS is enabled for all origins by the Django settings, so no `CORS_ALLOWED_ORIGINS` environment variable is required. Set `FRONTEND_URL` to the web app URL used in password reset emails and configure SMTP credentials for password recovery. For one-click Windows local startup, run `run_local.bat`; it checks/installs dependencies, migrates, seeds, then starts Django. Alternatively, run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
 
 Render build command:
 
@@ -19,7 +19,7 @@ Render start command:
 gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
 ```
 
-Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ALLOWED_HOSTS`, and `CORS_ALLOWED_ORIGINS`. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
+Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, and `ALLOWED_HOSTS`. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
 
 ## OpenAPI and health
 

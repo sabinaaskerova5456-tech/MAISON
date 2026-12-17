@@ -175,9 +175,9 @@ class StaffTokenView(APIView):
         password = request.data.get("password", "")
         if not identifier or not password:
             return Response({"detail": "Invalid email or password."}, status=status.HTTP_400_BAD_REQUEST)
-        user = User.objects.filter(is_active=True).filter(
-            Q(email__iexact=identifier) | Q(username__iexact=identifier)
-        ).order_by("id").first()
+        user = User.objects.filter(is_active=True, username__iexact=identifier).first()
+        if user is None:
+            user = User.objects.filter(is_active=True, email__iexact=identifier).order_by("id").first()
         user = authenticate(request, username=user.username, password=password) if user else None
         if not user or not hasattr(user, "staff_profile"):
             return Response({"detail": "Invalid email or password."}, status=status.HTTP_400_BAD_REQUEST)

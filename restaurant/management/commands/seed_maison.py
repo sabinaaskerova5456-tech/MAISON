@@ -75,17 +75,12 @@ class Command(BaseCommand):
             ("kitchen@maison.kg", "Руслан", "Ким", "kitchen", False),
         ]
         for email, first_name, last_name, role, is_admin in users:
-            user, _ = User.objects.get_or_create(
-                username=email,
-                defaults={
-                    "email": email,
-                    "first_name": first_name,
-                    "last_name": last_name,
-                    "is_staff": is_admin,
-                    "is_superuser": is_admin,
-                    "is_active": True,
-                },
-            )
+            user = User.objects.filter(username__iexact=email).first()
+            if user is None:
+                user = User.objects.filter(email__iexact=email).first()
+            if user is None:
+                user = User(username=email)
+            user.username = email
             user.email = email
             user.first_name = first_name
             user.last_name = last_name
