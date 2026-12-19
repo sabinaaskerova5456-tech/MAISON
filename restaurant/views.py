@@ -164,7 +164,13 @@ class StaffTokenView(APIView):
                 "Waiter login",
                 value={"email": "waitress@restaurant.kg", "password": "<configured-password>"},
                 request_only=True,
-            )
+            ),
+            OpenApiExample(
+                "Owner login",
+                value={"email": "owner@restaurant.com", "password": "<MAISON_OWNER_PASSWORD>"},
+                request_only=True,
+                description="The seeded owner account password is configured with MAISON_OWNER_PASSWORD.",
+            ),
         ],
         operation_id="staff_login",
     )

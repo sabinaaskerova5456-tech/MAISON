@@ -71,6 +71,7 @@ class Command(BaseCommand):
 
         staff = {}
         users = [
+            ("owner@restaurant.com", "Владелец", "Ресторана", "owner", True, "MAISON_OWNER_PASSWORD"),
             ("adminka@restaurant.com", "Алина", "Орлова", "admin", True, "MAISON_ADMIN_PASSWORD"),
             ("waitress@restaurant.kg", "Данияр", "Беков", "waiter", False, "MAISON_WAITER_PASSWORD"),
             ("chef@restaurant.com", "Руслан", "Ким", "kitchen", False, "MAISON_KITCHEN_PASSWORD"),

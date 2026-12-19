@@ -4,6 +4,7 @@ from django.utils import timezone
 
 
 class Role(models.TextChoices):
+    OWNER = "owner", "Владелец"
     ADMIN = "admin", "Admin"
     WAITER = "waiter", "Waiter"
     KITCHEN = "kitchen", "Kitchen"

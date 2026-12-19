@@ -5,7 +5,7 @@
 Local development: `http://127.0.0.1:8000/api/`  
 Render: `https://restoran-dtbf.onrender.com/api/`
 
-The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. The build script installs dependencies, collects static files, migrates the database, and runs `seed_maison`; startup repeats migrations and seeding before starting Gunicorn. CORS is enabled for all origins with credentials. Set `MAISON_ADMIN_PASSWORD`, `MAISON_WAITER_PASSWORD`, and `MAISON_KITCHEN_PASSWORD` in the Render environment using the account passwords you want seeded. For local startup, copy `.env.example` to `.env`, set those three passwords, then run `run_local.bat`. Alternatively, set the same environment variables and run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Set `FRONTEND_URL` to the web app URL used in password reset emails and configure SMTP credentials for password recovery. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
+The Render blueprint in `render.yaml` provisions PostgreSQL and configures the service. The build script installs dependencies, collects static files, migrates the database, and runs `seed_maison`; startup repeats migrations and seeding before starting Gunicorn. CORS is enabled for all origins with credentials. Set `MAISON_OWNER_PASSWORD`, `MAISON_ADMIN_PASSWORD`, `MAISON_WAITER_PASSWORD`, and `MAISON_KITCHEN_PASSWORD` in the Render environment using the account passwords you want seeded. For local startup, copy `.env.example` to `.env`, set those passwords, then run `run_local.bat`. Alternatively, set the same environment variables and run `python manage.py migrate`, `python manage.py seed_maison`, and `python manage.py runserver`. Set `FRONTEND_URL` to the web app URL used in password reset emails and configure SMTP credentials for password recovery. Local `DEBUG` defaults to true when no `DATABASE_URL` is set; set `DEBUG=False` and a unique `SECRET_KEY` for production.
 
 Render build command:
 
@@ -19,7 +19,7 @@ Render start command:
 python manage.py migrate && python manage.py seed_maison && gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
 ```
 
-Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ALLOWED_HOSTS`, and all three `MAISON_*_PASSWORD` variables. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
+Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ALLOWED_HOSTS`, and all four `MAISON_*_PASSWORD` variables. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
 
 ## OpenAPI and health
 
@@ -40,6 +40,7 @@ Staff accounts created by `python manage.py seed_maison` use passwords configure
 
 | Role | Email | Password variable |
 |---|---|---|
+| owner | `owner@restaurant.com` | `MAISON_OWNER_PASSWORD` |
 | admin | `adminka@restaurant.com` | `MAISON_ADMIN_PASSWORD` |
 | waiter | `waitress@restaurant.kg` | `MAISON_WAITER_PASSWORD` |
 | kitchen | `chef@restaurant.com` | `MAISON_KITCHEN_PASSWORD` |
@@ -50,11 +51,13 @@ Staff accounts created by `python manage.py seed_maison` use passwords configure
 {"email":"waitress@restaurant.kg","password":"<configured-password>"}
 ```
 
+Swagger also includes an Owner login example for `owner@restaurant.com`. The seeded Owner password is supplied through the `MAISON_OWNER_PASSWORD` environment variable; do not commit it to source control.
+
 Returns `access`, `refresh`, and `user` (`id`, `name`, `email`, `role`, `phone`, `is_on_shift`, `shift_name`). Invalid credentials return HTTP 400 and `{"detail":"Invalid email or password."}`. Refresh with `POST /api/auth/refresh/` and `{"refresh":"<refresh>"}`. `GET /api/auth/me/` returns the current staff profile.
 
 `POST /api/auth/forgot-password/` accepts `{"email":"staff@example.com"}` and sends an expiring reset link if the account exists; the response does not reveal account existence. Configure SMTP environment variables. `POST /api/auth/reset-password/` accepts `{"uid":"...","token":"...","new_password":"..."}`.
 
-Roles: `admin` can manage menu, analytics, reservations, tables and orders; `waiter` can manage floor/reservation/order flows and see their workspace; `kitchen` can access the KDS queue and update preparation state. Guest menu reads and guest reservation creation are public.
+Roles: `owner` and `admin` have administrative access to the menu, analytics, reservations, tables and orders; `waiter` can manage floor/reservation/order flows and see their workspace; `kitchen` can access the KDS queue and update preparation state. Guest menu reads and guest reservation creation are public.
 
 ## Enums and common response conventions
 

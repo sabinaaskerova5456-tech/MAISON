@@ -10,6 +10,7 @@ from .models import Category, Dish, Order, Reservation, RestaurantTable, StaffPr
 
 User = get_user_model()
 TEST_SEED_PASSWORDS = {
+    "MAISON_OWNER_PASSWORD": "test-owner-password",
     "MAISON_ADMIN_PASSWORD": "test-admin-password",
     "MAISON_WAITER_PASSWORD": "test-waiter-password",
     "MAISON_KITCHEN_PASSWORD": "test-kitchen-password",
@@ -28,6 +29,7 @@ class SeedAndAuthenticationTests(TestCase):
 
     def test_seed_creates_and_resets_exact_staff_accounts(self):
         expected = {
+            "owner@restaurant.com": ("Владелец", "Ресторана", "owner", True, "MAISON_OWNER_PASSWORD"),
             "waitress@restaurant.kg": ("Данияр", "Беков", "waiter", False, "MAISON_WAITER_PASSWORD"),
             "adminka@restaurant.com": ("Алина", "Орлова", "admin", True, "MAISON_ADMIN_PASSWORD"),
             "chef@restaurant.com": ("Руслан", "Ким", "kitchen", False, "MAISON_KITCHEN_PASSWORD"),
@@ -42,8 +44,24 @@ class SeedAndAuthenticationTests(TestCase):
             self.assertTrue(user.check_password(TEST_SEED_PASSWORDS[password_setting]))
 
         seed_demo_data()
-        self.assertEqual(User.objects.filter(email__in=expected).count(), 3)
-        self.assertEqual(StaffProfile.objects.count(), 3)
+        self.assertEqual(User.objects.filter(email__in=expected).count(), 4)
+        self.assertEqual(StaffProfile.objects.count(), 4)
+
+    def test_owner_login_returns_owner_role_and_administrative_access(self):
+        response = APIClient().post(
+            "/api/auth/login/",
+            {
+                "email": "owner@restaurant.com",
+                "password": TEST_SEED_PASSWORDS["MAISON_OWNER_PASSWORD"],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["user"]["role"], "owner")
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        self.assertEqual(client.get("/api/analytics/report/?period=today").status_code, 200)
 
     def test_seed_updates_existing_email_account_with_legacy_username(self):
         user = User.objects.get(email="waitress@restaurant.kg")
