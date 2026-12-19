@@ -13,10 +13,10 @@ Render build command:
 bash build.sh
 ```
 
-Render start command:
+Render start command (database migration and demo seeding run once in the build script):
 
 ```text
-python manage.py migrate && python manage.py seed_maison && gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
+gunicorn maison_api.wsgi:application --bind 0.0.0.0:$PORT
 ```
 
 Set `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL`, `ALLOWED_HOSTS`, and all four `MAISON_*_PASSWORD` variables. If `DATABASE_URL` is unset, local development uses SQLite. Django Admin is at `/admin/`.
